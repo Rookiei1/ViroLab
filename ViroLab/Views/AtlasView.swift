@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 struct AtlasView: View {
@@ -297,12 +298,14 @@ struct VirusGlyphBadge: View {
                     var poly = Path()
                     for i in 0..<6 {
                         let a = Double(i) * Double.pi / 3.0 - Double.pi / 2.0
-                        let vx = c.x + cos(a) * r
-                        let vy = c.y + sin(a) * r
+                        let ca = CGFloat(Foundation.cos(a))
+                        let sa = CGFloat(Foundation.sin(a))
+                        let vx = c.x + ca * r
+                        let vy = c.y + sa * r
                         if i == 0 { poly.move(to: CGPoint(x: vx, y: vy)) } else { poly.addLine(to: CGPoint(x: vx, y: vy)) }
                         var ant = Path()
                         ant.move(to: CGPoint(x: vx, y: vy))
-                        ant.addLine(to: CGPoint(x: c.x + cos(a) * r * 1.55, y: c.y + sin(a) * r * 1.55))
+                        ant.addLine(to: CGPoint(x: c.x + ca * r * 1.55, y: c.y + sa * r * 1.55))
                         ctx.stroke(ant, with: .color(spec.palette.secondary), lineWidth: 1.8)
                     }
                     poly.closeSubpath()
@@ -314,7 +317,10 @@ struct VirusGlyphBadge: View {
                         let a = Double(i) * Double.pi / 4.0
                         var sp = Path()
                         sp.move(to: c)
-                        let end = CGPoint(x: c.x + cos(a) * r * 1.45, y: c.y + sin(a) * r * 1.45)
+                        let end = CGPoint(
+                            x: c.x + CGFloat(Foundation.cos(a)) * r * 1.45,
+                            y: c.y + CGFloat(Foundation.sin(a)) * r * 1.45
+                        )
                         sp.addLine(to: end)
                         ctx.stroke(sp, with: .color(i % 2 == 0 ? spec.palette.primary : spec.palette.secondary), lineWidth: 2)
                         ctx.fill(Path(ellipseIn: CGRect(x: end.x - 2.6, y: end.y - 2.6, width: 5.2, height: 5.2)), with: .color(i % 2 == 0 ? spec.palette.primary : spec.palette.secondary))

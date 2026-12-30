@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 /// Interactive 60fps Canvas gameplay view for both Virus Invasion & Immune Defense modes.
@@ -398,7 +399,10 @@ struct MicroArenaView: View {
         let spikeCount = 8
         for i in 0..<spikeCount {
             let a = Double(i) * (Double.pi * 2 / Double(spikeCount))
-            let end = CGPoint(x: center.x + cos(a) * radius * 1.38, y: center.y + sin(a) * radius * 1.38)
+            let end = CGPoint(
+                x: center.x + CGFloat(Foundation.cos(a)) * radius * 1.38,
+                y: center.y + CGFloat(Foundation.sin(a)) * radius * 1.38
+            )
             var p = Path()
             p.move(to: center)
             p.addLine(to: end)

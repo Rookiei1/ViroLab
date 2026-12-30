@@ -274,7 +274,7 @@ final class MicroGameEngine: ObservableObject {
 
             case .antibodyPatrol:
                 entities[idx].position.x += entities[idx].velocity.dx * dt
-                entities[idx].position.y += sin(entities[idx].phase) * 0.04 * dt
+                entities[idx].position.y += CGFloat(Foundation.sin(entities[idx].phase) * 0.04 * dt)
                 if entities[idx].position.x < 0.08 || entities[idx].position.x > 0.92 {
                     entities[idx].velocity.dx *= -1
                 }
@@ -370,7 +370,7 @@ final class MicroGameEngine: ObservableObject {
                 entities[idx].position.x += entities[idx].velocity.dx * dt * speedScale
                 entities[idx].position.y += entities[idx].velocity.dy * dt * speedScale
                 // Slight horizontal sway
-                entities[idx].position.x += sin(entities[idx].phase) * 0.025 * dt
+                entities[idx].position.x += CGFloat(Foundation.sin(entities[idx].phase) * 0.025 * dt)
 
                 let distToCell = hypot(entities[idx].position.x - 0.5, entities[idx].position.y - 0.84)
                 if distToCell < 0.105 {
@@ -445,7 +445,7 @@ final class MicroGameEngine: ObservableObject {
             particles.append(
                 MicroParticle(
                     position: position,
-                    velocity: CGVector(dx: cos(angle) * speed, dy: sin(angle) * speed),
+                    velocity: CGVector(dx: Foundation.cos(angle) * speed, dy: Foundation.sin(angle) * speed),
                     life: 0.48,
                     maxLife: 0.48,
                     radius: CGFloat.random(in: 2.5...6.0),
