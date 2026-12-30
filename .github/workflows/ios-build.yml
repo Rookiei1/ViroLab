@@ -1,0 +1,141 @@
+name: ViroLab - iOS Build & Tests
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: virolab-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, Unit Tests, 9-Language & 3D Scene Checks
+    runs-on: macos-15
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate 9-language catalogs, 3D part bindings, PrivacyInfo, and AppIcon
+        run: python3 ci/validate_project.py
+
+      - name: Select latest Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE_APP="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [[ -z "$XCODE_APP" ]]; then
+            XCODE_APP="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          echo "Selecting $XCODE_APP"
+          sudo xcode-select -s "$XCODE_APP"
+          echo "DEVELOPER_DIR=$XCODE_APP/Contents/Developer" >> "$GITHUB_ENV"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Select available iPhone simulator
+        id: simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available --json > "$RUNNER_TEMP/virolab-simulators.json"
+          python3 - <<'PY'
+          import json, os
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "virolab-simulators.json")) as f:
+              devices = json.load(f)["devices"]
+          iphones = [d for rt, entries in devices.items() if ".iOS-" in rt
+                     for d in entries if d.get("isAvailable") and d["name"].startswith("iPhone")]
+          if not iphones:
+              raise SystemExit("No available iPhone simulator")
+          preferred = [d for d in iphones if "Pro Max" in d["name"]] or iphones
+          dev = preferred[0]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"udid={dev['udid']}\n")
+              out.write(f"name={dev['name']}\n")
+          print("Testing on", dev["name"])
+          PY
+
+      - name: Build and test Release configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/logs
+          xcodebuild test \
+            -project ViroLab.xcodeproj \
+            -scheme ViroLab \
+            -configuration Release \
+            -derivedDataPath build/DerivedData \
+            -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}' \
+            -parallel-testing-enabled NO \
+            -resultBundlePath build/Validation.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            ENABLE_TESTABILITY=YES \
+            2>&1 | tee build/logs/validation.log
+
+      - name: Verify bundled PrivacyInfo and all 9 localizations
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="build/DerivedData/Build/Products/Release-iphonesimulator/ViroLab.app"
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          for locale in en zh-Hans zh-Hant ja ko ar es fr de; do
+            test -d "$APP/${locale}.lproj"
+          done
+          echo "Verified PrivacyInfo.xcprivacy and all 9 .lproj bundles in $APP"
+
+      - name: Capture simulator screenshots (en, zh-Hans, ar RTL)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          UDID="${{ steps.simulator.outputs.udid }}"
+          APP="build/DerivedData/Build/Products/Release-iphonesimulator/ViroLab.app"
+          mkdir -p build/screenshots
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override \
+            --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          xcrun simctl install "$UDID" "$APP"
+          capture() {
+            local tag="$1" lang="$2" locale="$3"
+            xcrun simctl terminate "$UDID" com.rookiei1.virolab || true
+            xcrun simctl launch "$UDID" com.rookiei1.virolab \
+              -AppleLanguages "($lang)" -AppleLocale "$locale"
+            sleep 4
+            xcrun simctl io "$UDID" screenshot "build/screenshots/${tag}.png"
+          }
+          capture "01-atlas-en" "en" "en_US"
+          capture "02-atlas-zh-Hans" "zh-Hans" "zh_Hans_CN"
+          capture "03-atlas-ar-rtl" "ar" "ar_SA"
+          xcrun simctl shutdown "$UDID" || true
+          ls -lh build/screenshots
+
+      - name: Upload validation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ViroLab-validation-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            build/Validation.xcresult
+            build/logs/validation.log
+            build/screenshots/**
+          if-no-files-found: ignore
+          retention-days: 7

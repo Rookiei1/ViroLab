@@ -1,0 +1,10 @@
+ViroLab.xcodeproj/
+build/
+DerivedData/
+.DS_Store
+*.ipa
+*.dSYM.zip
+*.mobileprovision
+*.p12
+*.cer
+.env

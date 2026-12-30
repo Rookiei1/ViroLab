@@ -1,0 +1,37 @@
+{
+  "identifier": "7F3A19C0-8E22-4B94-9C10-81D2B4E80A01",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "4.99",
+      "familyShareable": true,
+      "internalID": "VIROLABPRO001",
+      "localizations": [
+        {
+          "description": "Unlock all 8 interactive 3D viruses, cutaway labs, and invasion/defense levels forever.",
+          "displayName": "ViroLab Full Atlas",
+          "locale": "en_US"
+        },
+        {
+          "description": "一次性永久解锁全部 8 种 3D 病毒解剖实验室与微观攻防关卡。",
+          "displayName": "微毒实验室完整图鉴",
+          "locale": "zh_CN"
+        }
+      ],
+      "productID": "com.rookiei1.virolab.pro",
+      "referenceName": "ViroLab Full Atlas",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
