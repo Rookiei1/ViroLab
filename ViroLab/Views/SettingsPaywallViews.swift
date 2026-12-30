@@ -1,29 +1,106 @@
 import SwiftUI
+import UIKit
 
 struct PaywallSheetView: View {
     @EnvironmentObject private var storeManager: StoreManager
     @Environment(\.dismiss) private var dismiss
 
+    private var lockedSpecimens: [VirusSpec] {
+        VirusCatalog.all.filter { !$0.isFree }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    Image(systemName: "atom")
-                        .font(.system(size: 56))
-                        .foregroundStyle(Color(hex: 0x26D8F0))
-                        .padding(.top, 12)
+                    // Header emblem & value proposition
+                    VStack(spacing: 8) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "crown.fill")
+                                .font(.caption.bold())
+                            Text(L10n.tr("pro.badge"))
+                                .font(.caption.bold())
+                        }
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(
+                            LinearGradient(
+                                colors: [Color(hex: 0xFFE169), Color(hex: 0xFFBE0B)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            in: Capsule()
+                        )
+                        .padding(.top, 6)
 
-                    VStack(spacing: 6) {
                         Text(L10n.tr("paywall.title"))
                             .font(.title2.bold())
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
+
                         Text(L10n.tr("paywall.subtitle"))
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.76))
                             .multilineTextAlignment(.center)
                     }
 
+                    // Lush Cryo-EM 3D Specimen Gallery showcasing all 5 locked viruses
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "sparkles")
+                                .font(.caption)
+                                .foregroundStyle(Color(hex: 0x26D8F0))
+                            Text(L10n.tr("paywall.showcase.title"))
+                                .font(.caption.bold())
+                                .foregroundStyle(.white.opacity(0.88))
+                            Spacer()
+                        }
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 12) {
+                                ForEach(lockedSpecimens) { spec in
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        VirusCryoThumbnailView(spec: spec, contentMode: .fill)
+                                            .frame(width: 118, height: 108)
+                                            .clipped()
+                                            .overlay(
+                                                LinearGradient(
+                                                    colors: [.clear, Color(hex: 0x0B1322)],
+                                                    startPoint: .center,
+                                                    endPoint: .bottom
+                                                )
+                                            )
+
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(L10n.tr(spec.nameKey))
+                                                .font(.caption.bold())
+                                                .foregroundStyle(.white)
+                                                .lineLimit(1)
+                                            Text(spec.genomeLabel)
+                                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                                .foregroundStyle(spec.palette.primary)
+                                                .lineLimit(1)
+                                        }
+                                        .padding(.horizontal, 9)
+                                        .padding(.top, 5)
+                                        .padding(.bottom, 9)
+                                    }
+                                    .frame(width: 118)
+                                    .background(Color(hex: 0x0B1322))
+                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                            .stroke(spec.palette.primary.opacity(0.50), lineWidth: 1.1)
+                                    )
+                                    .shadow(color: spec.palette.primary.opacity(0.22), radius: 8, y: 4)
+                                }
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+
+                    // Feature breakdown
                     VStack(alignment: .leading, spacing: 12) {
                         featureRow(icon: "cube.transparent.fill", text: L10n.tr("paywall.feat.models"))
                         featureRow(icon: "gamecontroller.fill", text: L10n.tr("paywall.feat.missions"))
@@ -31,7 +108,11 @@ struct PaywallSheetView: View {
                         featureRow(icon: "checkmark.seal.fill", text: L10n.tr("paywall.feat.onetime"))
                     }
                     .padding(18)
-                    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
+                    .background(Color(hex: 0x0C1526), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .stroke(Color(hex: 0x26D8F0).opacity(0.24), lineWidth: 1)
+                    )
 
                     if let msg = storeManager.statusMessage {
                         Text(msg)
@@ -41,6 +122,7 @@ struct PaywallSheetView: View {
                     }
 
                     Button {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                         Task { await storeManager.purchasePro() }
                     } label: {
                         HStack {
@@ -54,12 +136,21 @@ struct PaywallSheetView: View {
                         }
                         .foregroundStyle(.black)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 15)
-                        .background(Color(hex: 0x26D8F0), in: RoundedRectangle(cornerRadius: 16))
+                        .padding(.vertical, 16)
+                        .background(
+                            LinearGradient(
+                                colors: [Color(hex: 0x48E5FF), Color(hex: 0x26D8F0)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        )
+                        .shadow(color: Color(hex: 0x26D8F0).opacity(0.45), radius: 14, y: 5)
                     }
                     .disabled(storeManager.isLoading || storeManager.isProUnlocked)
 
                     Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         Task { await storeManager.restorePurchases() }
                     } label: {
                         Text(L10n.tr("paywall.restore"))
@@ -70,7 +161,7 @@ struct PaywallSheetView: View {
                 }
                 .padding(20)
             }
-            .background(Color(hex: 0x060B14).ignoresSafeArea())
+            .background(Color(hex: 0x070B14).ignoresSafeArea())
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(L10n.tr("common.done")) { dismiss() }
@@ -144,7 +235,7 @@ struct SettingsSheetView: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Color(hex: 0x060B14))
+            .background(Color(hex: 0x070B14))
             .navigationTitle(L10n.tr("settings.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

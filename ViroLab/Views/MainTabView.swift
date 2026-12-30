@@ -9,7 +9,7 @@ enum MainTab: Hashable {
 struct MainTabView: View {
     @EnvironmentObject private var storeManager: StoreManager
     @State private var selectedTab: MainTab = .atlas
-    @State private var activeVirusID: VirusID = .influenzaA
+    @State private var activeVirusID: VirusID = .sarsCov2
     @State private var showPaywall: Bool = false
     @State private var showSettings: Bool = false
 
@@ -55,6 +55,9 @@ struct MainTabView: View {
             .tag(MainTab.arena)
         }
         .tint(Color(hex: 0x26D8F0))
+        .onAppear {
+            VirusThumbnailCache.shared.prewarmProceduralThumbnails()
+        }
         .sheet(isPresented: $showPaywall) {
             PaywallSheetView()
         }

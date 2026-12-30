@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Interactive 3D Dissection & Bio-Microscopy Lab View.
 struct VirusLabView: View {
@@ -34,7 +35,7 @@ struct VirusLabView: View {
 
     var body: some View {
         ZStack {
-            // Full-bleed 60fps 3D SceneKit Viewport
+            // Full-bleed 60fps Cryo-EM 3D SceneKit Viewport
             VirusSceneView(
                 spec: spec,
                 explosionFactor: explosionFactor,
@@ -42,6 +43,9 @@ struct VirusLabView: View {
                 isLifecycleAnimating: isLifecycleAnimating,
                 selectedPartID: selectedPartID,
                 resetToken: resetToken,
+                cameraDistance: 6.2,
+                allowsTap: true,
+                hapticsEnabled: progressStore.hapticsEnabled,
                 onPartTapped: handle3DPartTap
             )
             .ignoresSafeArea(edges: .top)
@@ -53,7 +57,7 @@ struct VirusLabView: View {
                 bottomLabPanel
             }
         }
-        .background(Color(hex: 0x060B14))
+        .background(Color(hex: 0x070B14))
         .onChange(of: selectedVirusID) { _, _ in
             explosionFactor = 0
             isCutaway = false
@@ -82,17 +86,18 @@ struct VirusLabView: View {
             Spacer()
 
             labIconButton(icon: "doc.text.magnifyingglass", active: false) {
+                triggerHaptic(.light)
                 showDossierSheet = true
             }
             labIconButton(icon: "eye.trianglebadge.exclamationmark", active: isCutaway) {
                 isCutaway.toggle()
-                triggerHaptic(.light)
             }
             labIconButton(icon: isLifecycleAnimating ? "pause.fill" : "play.fill", active: isLifecycleAnimating) {
                 isLifecycleAnimating.toggle()
                 triggerHaptic(.light)
             }
             labIconButton(icon: "arrow.counterclockwise", active: false) {
+                triggerHaptic(.light)
                 withAnimation {
                     explosionFactor = 0
                     isCutaway = false
@@ -106,7 +111,7 @@ struct VirusLabView: View {
         .padding(.bottom, 8)
         .background(
             LinearGradient(
-                colors: [Color(hex: 0x060B14).opacity(0.92), Color(hex: 0x060B14).opacity(0.0)],
+                colors: [Color(hex: 0x070B14).opacity(0.92), Color(hex: 0x070B14).opacity(0.0)],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -130,6 +135,7 @@ struct VirusLabView: View {
                     let unlocked = storeManager.isVirusUnlocked(item)
                     let active = item.id == selectedVirusID
                     Button {
+                        triggerHaptic(.light)
                         if unlocked {
                             selectedVirusID = item.id
                         } else {
@@ -148,7 +154,7 @@ struct VirusLabView: View {
                         .padding(.horizontal, 11)
                         .padding(.vertical, 6)
                         .background(
-                            active ? item.palette.primary : Color(hex: 0x0C1524).opacity(0.78),
+                            active ? item.palette.primary : Color(hex: 0x0C1524).opacity(0.82),
                             in: Capsule()
                         )
                         .overlay(
@@ -189,6 +195,7 @@ struct VirusLabView: View {
 
                 HStack(spacing: 10) {
                     Button {
+                        triggerHaptic(.medium)
                         toggleQuizMode()
                     } label: {
                         HStack(spacing: 6) {
@@ -205,7 +212,10 @@ struct VirusLabView: View {
                         )
                     }
 
-                    Button(action: onLaunchArena) {
+                    Button {
+                        triggerHaptic(.medium)
+                        onLaunchArena()
+                    } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "gamecontroller.fill")
                             Text(L10n.tr("lab.play_mission"))
@@ -242,6 +252,7 @@ struct VirusLabView: View {
                     ForEach(spec.parts) { part in
                         let discovered = progressStore.record(for: spec.id).discoveredPartIDs.contains(part.id)
                         Button {
+                            triggerHaptic(.medium)
                             handle3DPartTap(part.id)
                         } label: {
                             HStack(spacing: 6) {
@@ -356,14 +367,12 @@ struct VirusLabView: View {
         quizFeedbackKey = nil
         selectedPartID = nil
         if isQuizMode {
-            // Auto open cutaway slightly so internal RNA/DNA parts can be tapped directly
             isCutaway = true
             explosionFactor = 0.35
         }
     }
 
     private func handle3DPartTap(_ partID: String) {
-        triggerHaptic(.medium)
         selectedPartID = partID
         progressStore.markPartDiscovered(virusID: spec.id, partID: partID)
 
@@ -376,7 +385,9 @@ struct VirusLabView: View {
             quizScore += 1
             quizFeedbackCorrect = true
             quizFeedbackKey = q.explainKey
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            if progressStore.hapticsEnabled {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
             progressStore.recordDissectionQuiz(virusID: spec.id, score: quizScore)
 
             let nextIndex = quizIndex + 1
@@ -393,7 +404,9 @@ struct VirusLabView: View {
         } else {
             quizFeedbackCorrect = false
             quizFeedbackKey = "lab.quiz.wrong"
-            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            if progressStore.hapticsEnabled {
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            }
         }
     }
 
@@ -412,8 +425,13 @@ private struct VirusDossierSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 14) {
-                        VirusGlyphBadge(spec: spec)
-                            .frame(width: 60, height: 60)
+                        VirusCryoThumbnailView(spec: spec, contentMode: .fill)
+                            .frame(width: 74, height: 74)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .stroke(spec.palette.primary.opacity(0.65), lineWidth: 1.5)
+                            )
                         VStack(alignment: .leading, spacing: 4) {
                             Text(L10n.tr(spec.nameKey))
                                 .font(.title3.bold())
@@ -435,7 +453,7 @@ private struct VirusDossierSheet: View {
                 }
                 .padding(20)
             }
-            .background(Color(hex: 0x060B14).ignoresSafeArea())
+            .background(Color(hex: 0x070B14).ignoresSafeArea())
             .navigationTitle(L10n.tr("dossier.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

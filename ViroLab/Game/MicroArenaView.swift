@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 /// Interactive 60fps Canvas gameplay view for both Virus Invasion & Immune Defense modes.
 struct MicroArenaView: View {
@@ -21,7 +22,7 @@ struct MicroArenaView: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [Color(hex: 0x050911), Color(hex: 0x0B1526), Color(hex: 0x07101E)],
+                colors: [Color(hex: 0x050912), Color(hex: 0x0B1528), Color(hex: 0x070B14)],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -34,8 +35,16 @@ struct MicroArenaView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .stroke(spec.palette.primary.opacity(0.35), lineWidth: 1.5)
+                            .stroke(
+                                LinearGradient(
+                                    colors: [spec.palette.primary.opacity(0.55), spec.palette.core.opacity(0.22)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1.5
+                            )
                     )
+                    .shadow(color: spec.palette.primary.opacity(0.16), radius: 14)
                     .padding(.horizontal, 14)
 
                 bottomControls
@@ -59,11 +68,22 @@ struct MicroArenaView: View {
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
             }
         }
+        .onChange(of: engine.progressCount) { oldVal, newVal in
+            if newVal > oldVal {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            }
+        }
+        .onChange(of: engine.integrity) { oldVal, newVal in
+            if newVal < oldVal {
+                UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.9)
+            }
+        }
     }
 
     private var topHUD: some View {
         HStack(spacing: 12) {
             Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
@@ -126,6 +146,10 @@ struct MicroArenaView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(spec.palette.primary.opacity(0.22), lineWidth: 1)
+        )
         .padding(.horizontal, 14)
     }
 
@@ -167,7 +191,8 @@ struct MicroArenaView: View {
     }
 
     private var bottomControls: some View {
-        HStack(spacing: 12) {
+        let ready = engine.energy >= 50 && engine.runState == .playing
+        return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(L10n.tr(mode == .invasion ? "game.ability.mutation" : "game.ability.antiviral"))
@@ -192,24 +217,27 @@ struct MicroArenaView: View {
                     Text(L10n.tr(mode == .invasion ? "game.ability.trigger_shield" : "game.ability.trigger_pulse"))
                         .font(.subheadline.bold())
                 }
-                .foregroundStyle(engine.energy >= 50 ? Color.black : Color.white.opacity(0.4))
+                .foregroundStyle(ready ? Color.black : Color.white.opacity(0.4))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .background(
-                    engine.energy >= 50 ? spec.palette.primary : Color.white.opacity(0.1),
+                    ready ? spec.palette.primary : Color.white.opacity(0.1),
                     in: Capsule()
                 )
+                .shadow(color: ready ? spec.palette.primary.opacity(0.55) : .clear, radius: 10)
             }
-            .disabled(engine.energy < 50 || engine.runState != .playing)
+            .disabled(!ready)
         }
         .padding(.horizontal, 16)
     }
 
     private var briefingOverlay: some View {
         VStack(spacing: 18) {
-            Image(systemName: mode == .invasion ? "scope" : "shield.checkered")
-                .font(.system(size: 44))
-                .foregroundStyle(spec.palette.primary)
+            VirusCryoThumbnailView(spec: spec, contentMode: .fill)
+                .frame(width: 84, height: 84)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(spec.palette.primary, lineWidth: 2))
+                .shadow(color: spec.palette.primary.opacity(0.55), radius: 14)
 
             Text(L10n.tr(mode.titleKey))
                 .font(.title2.bold())
@@ -232,6 +260,7 @@ struct MicroArenaView: View {
             .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
 
             Button {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                 lastTickDate = .now
                 engine.start()
             } label: {
@@ -241,10 +270,15 @@ struct MicroArenaView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                     .background(spec.palette.primary, in: RoundedRectangle(cornerRadius: 16))
+                    .shadow(color: spec.palette.primary.opacity(0.45), radius: 10)
             }
         }
         .padding(24)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .stroke(spec.palette.primary.opacity(0.32), lineWidth: 1.2)
+        )
         .padding(24)
     }
 
@@ -253,6 +287,7 @@ struct MicroArenaView: View {
             Image(systemName: isVictory ? "trophy.fill" : "exclamationmark.triangle.fill")
                 .font(.system(size: 46))
                 .foregroundStyle(isVictory ? Color(hex: 0xFFD166) : Color(hex: 0xFF4D6D))
+                .shadow(color: (isVictory ? Color(hex: 0xFFD166) : Color(hex: 0xFF4D6D)).opacity(0.55), radius: 12)
 
             Text(L10n.tr(isVictory ? "game.victory" : "game.defeat"))
                 .font(.title2.bold())
@@ -283,6 +318,7 @@ struct MicroArenaView: View {
 
             HStack(spacing: 12) {
                 Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     dismiss()
                 } label: {
                     Text(L10n.tr("common.done"))
@@ -294,6 +330,7 @@ struct MicroArenaView: View {
                 }
 
                 Button {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                     lastTickDate = .now
                     engine.start()
                 } label: {
@@ -308,24 +345,37 @@ struct MicroArenaView: View {
         }
         .padding(24)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .stroke(spec.palette.primary.opacity(0.32), lineWidth: 1.2)
+        )
         .padding(24)
     }
 
-    // MARK: - Canvas Bio-Rendering
+    // MARK: - Canvas Cryo-EM Bio-Rendering
 
     private func drawBioBackground(context: inout GraphicsContext, size: CGSize) {
-        // Subtle microscope grid rings
-        let center = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
+        let center = CGPoint(x: size.width * 0.5, y: size.height * 0.45)
+        let maxR = max(size.width, size.height) * 0.72
+        let bgGrad = Gradient(colors: [
+            spec.palette.primary.opacity(engine.antiviralFreezeTimer > 0 ? 0.22 : 0.10),
+            Color(hex: 0x070B14).opacity(0.0)
+        ])
+        context.fill(
+            Path(CGRect(origin: .zero, size: size)),
+            with: .radialGradient(bgGrad, center: center, startRadius: 8, endRadius: maxR)
+        )
+
+        // Subtle Cryo-EM reticle rings & crosshairs
         for r in [0.22, 0.42, 0.62] as [CGFloat] {
             let rad = min(size.width, size.height) * r
             let rect = CGRect(x: center.x - rad, y: center.y - rad, width: rad * 2, height: rad * 2)
-            context.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(0.04)), lineWidth: 1)
+            context.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(0.045)), lineWidth: 1)
         }
     }
 
     private func drawHostMembrane(context: inout GraphicsContext, size: CGSize) {
         if mode == .invasion {
-            // Host cell lipid membrane curve along the bottom
             var path = Path()
             let yBase = size.height * 0.87
             path.move(to: CGPoint(x: 0, y: yBase + 16))
@@ -333,17 +383,19 @@ struct MicroArenaView: View {
             path.addLine(to: CGPoint(x: size.width, y: size.height))
             path.addLine(to: CGPoint(x: 0, y: size.height))
             path.closeSubpath()
-            context.fill(path, with: .color(Color(hex: 0x06D6A0).opacity(0.18)))
-            context.stroke(path, with: .color(Color(hex: 0x06D6A0).opacity(0.65)), lineWidth: 2)
+            context.fill(path, with: .color(Color(hex: 0x06D6A0).opacity(0.20)))
+            context.stroke(path, with: .color(Color(hex: 0x06D6A0).opacity(0.32)), lineWidth: 8)
+            context.stroke(path, with: .color(Color(hex: 0x72EFDD).opacity(0.85)), lineWidth: 2)
         } else {
-            // Healthy host cell core to protect
             let center = CGPoint(x: size.width * 0.5, y: size.height * 0.84)
             let rad = min(size.width, size.height) * 0.105
+            let halo = CGRect(x: center.x - rad * 1.45, y: center.y - rad * 1.45, width: rad * 2.9, height: rad * 2.9)
+            context.fill(Path(ellipseIn: halo), with: .color(Color(hex: 0x06D6A0).opacity(0.12)))
             let outer = CGRect(x: center.x - rad, y: center.y - rad, width: rad * 2, height: rad * 2)
-            context.fill(Path(ellipseIn: outer), with: .color(Color(hex: 0x06D6A0).opacity(0.24)))
-            context.stroke(Path(ellipseIn: outer), with: .color(Color(hex: 0x06D6A0)), lineWidth: 2.5)
+            context.fill(Path(ellipseIn: outer), with: .color(Color(hex: 0x06D6A0).opacity(0.26)))
+            context.stroke(Path(ellipseIn: outer), with: .color(Color(hex: 0x72EFDD)), lineWidth: 2.5)
             let inner = outer.insetBy(dx: rad * 0.45, dy: rad * 0.45)
-            context.fill(Path(ellipseIn: inner), with: .color(Color(hex: 0x72EFDD).opacity(0.55)))
+            context.fill(Path(ellipseIn: inner), with: .color(Color(hex: 0x72EFDD).opacity(0.65)))
         }
     }
 
@@ -355,22 +407,25 @@ struct MicroArenaView: View {
 
             switch entity.kind {
             case .receptorSlot:
-                // Glowing U-shaped docking receptor
+                let halo = CGRect(x: pt.x - rad * 1.35, y: pt.y - rad * 0.95, width: rad * 2.7, height: rad * 1.9)
+                context.fill(Path(roundedRect: halo, cornerRadius: 16), with: .color(Color(hex: 0x06D6A0).opacity(0.16)))
                 let rect = CGRect(x: pt.x - rad, y: pt.y - rad * 0.7, width: rad * 2, height: rad * 1.4)
-                context.fill(Path(roundedRect: rect, cornerRadius: 12), with: .color(Color(hex: 0x06D6A0).opacity(0.35)))
+                context.fill(Path(roundedRect: rect, cornerRadius: 12), with: .color(Color(hex: 0x06D6A0).opacity(0.38)))
                 context.stroke(Path(roundedRect: rect, cornerRadius: 12), with: .color(Color(hex: 0x72EFDD)), lineWidth: 2.5)
 
             case .antibodyPatrol:
-                // Y-shaped neutralizing antibody
                 var yPath = Path()
                 yPath.move(to: CGPoint(x: pt.x, y: pt.y + rad * 0.8))
                 yPath.addLine(to: CGPoint(x: pt.x, y: pt.y))
                 yPath.addLine(to: CGPoint(x: pt.x - rad * 0.75, y: pt.y - rad * 0.7))
                 yPath.move(to: CGPoint(x: pt.x, y: pt.y))
                 yPath.addLine(to: CGPoint(x: pt.x + rad * 0.75, y: pt.y - rad * 0.7))
-                context.stroke(yPath, with: .color(Color(hex: 0xFF4D6D)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+                context.stroke(yPath, with: .color(Color(hex: 0xFF4D6D).opacity(0.30)), style: StrokeStyle(lineWidth: 9.0, lineCap: .round))
+                context.stroke(yPath, with: .color(Color(hex: 0xFF4D6D)), style: StrokeStyle(lineWidth: 4.2, lineCap: .round))
 
             case .nucleotide:
+                let halo = CGRect(x: pt.x - rad * 1.7, y: pt.y - rad * 1.7, width: rad * 3.4, height: rad * 3.4)
+                context.fill(Path(ellipseIn: halo), with: .color(spec.palette.core.opacity(0.24)))
                 let rect = CGRect(x: pt.x - rad, y: pt.y - rad, width: rad * 2, height: rad * 2)
                 context.fill(Path(ellipseIn: rect), with: .color(spec.palette.core))
 
@@ -378,8 +433,10 @@ struct MicroArenaView: View {
                 drawMiniVirusSprite(context: &context, center: pt, radius: rad, color: spec.palette.primary, secondary: spec.palette.secondary, armored: entity.hp > 1)
 
             case .antibodyBolt:
+                let halo = CGRect(x: pt.x - rad * 1.8, y: pt.y - rad * 1.8, width: rad * 3.6, height: rad * 3.6)
+                context.fill(Path(ellipseIn: halo), with: .color(Color(hex: 0x72EFDD).opacity(0.28)))
                 let rect = CGRect(x: pt.x - rad, y: pt.y - rad, width: rad * 2, height: rad * 2)
-                context.fill(Path(ellipseIn: rect), with: .color(Color(hex: 0x72EFDD)))
+                context.fill(Path(ellipseIn: rect), with: .color(Color(hex: 0xB8FFF5)))
             }
         }
     }
@@ -388,6 +445,8 @@ struct MicroArenaView: View {
         let pt = CGPoint(x: engine.playerPosition.x * size.width, y: engine.playerPosition.y * size.height)
         let rad = min(size.width, size.height) * 0.048
         if engine.mutationShieldTimer > 0 {
+            let outerHalo = CGRect(x: pt.x - rad * 1.9, y: pt.y - rad * 1.9, width: rad * 3.8, height: rad * 3.8)
+            context.fill(Path(ellipseIn: outerHalo), with: .color(spec.palette.core.opacity(0.16)))
             let ring = CGRect(x: pt.x - rad * 1.6, y: pt.y - rad * 1.6, width: rad * 3.2, height: rad * 3.2)
             context.stroke(Path(ellipseIn: ring), with: .color(spec.palette.core), lineWidth: 3)
         }
@@ -395,7 +454,10 @@ struct MicroArenaView: View {
     }
 
     private func drawMiniVirusSprite(context: inout GraphicsContext, center: CGPoint, radius: CGFloat, color: Color, secondary: Color, armored: Bool) {
-        // Spikes radiating outward
+        // Bioluminescent Cryo-EM outer halo
+        let glowRect = CGRect(x: center.x - radius * 1.75, y: center.y - radius * 1.75, width: radius * 3.5, height: radius * 3.5)
+        context.fill(Path(ellipseIn: glowRect), with: .color(color.opacity(0.18)))
+
         let spikeCount = 8
         for i in 0..<spikeCount {
             let a = Double(i) * (Double.pi * 2 / Double(spikeCount))
@@ -411,7 +473,7 @@ struct MicroArenaView: View {
             context.fill(Path(ellipseIn: tip), with: .color(secondary))
         }
         let body = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
-        context.fill(Path(ellipseIn: body), with: .color(color.opacity(0.85)))
+        context.fill(Path(ellipseIn: body), with: .color(color.opacity(0.88)))
         context.stroke(Path(ellipseIn: body), with: .color(armored ? Color.white : color), lineWidth: armored ? 3 : 1.5)
     }
 
@@ -419,6 +481,8 @@ struct MicroArenaView: View {
         for p in engine.particles {
             let pt = CGPoint(x: p.position.x * size.width, y: p.position.y * size.height)
             let alpha = max(0, p.life / p.maxLife)
+            let glow = CGRect(x: pt.x - p.radius * 1.8, y: pt.y - p.radius * 1.8, width: p.radius * 3.6, height: p.radius * 3.6)
+            context.fill(Path(ellipseIn: glow), with: .color(Color(hex: p.colorHex, opacity: alpha * 0.28)))
             let rect = CGRect(x: pt.x - p.radius, y: pt.y - p.radius, width: p.radius * 2, height: p.radius * 2)
             context.fill(Path(ellipseIn: rect), with: .color(Color(hex: p.colorHex, opacity: alpha)))
         }
